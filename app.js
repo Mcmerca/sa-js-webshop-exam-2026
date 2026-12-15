@@ -1,6 +1,9 @@
+
+
 //Elementhämtning
 const statusEl = document.getElementById("status-message")
-
+const productsGrid = document.getElementById("product-grid")
+ 
 const apiUrl = "https://dummyjson.com/products";
 
 let allProducts = []
@@ -66,15 +69,64 @@ const setStatus = (domEl, state, message) => {
     }
 };
 
+//Dynamisk hämtning och skapande av produktkort
+const renderProducts = (productArr) => {
+    if (!Array.isArray(productArr) || !productsGrid) {
+        return
+    }
+
+    productsGrid.textContent = ""
+    
+    productArr.forEach(product => {
+        const card = document.createElement("div")
+        card.classList.add("product-card")
+        
+        const info = document.createElement("div");
+        info.classList.add("product-info");
+
+        const image = document.createElement("img");
+        image.src = product.thumbnail;
+        image.alt = product.title;
+
+        const title = document.createElement("h3");
+        title.classList.add("product-title");
+        title.textContent = product.title
+
+        const description = document.createElement("p")
+        description.classList.add("product-description")
+        description.textContent = product.description
+        
+        const category = document.createElement("p")
+        category.classList.add("product-category")
+        category.textContent = `Category: ${product.category}`
+
+        const rating = document.createElement("p")
+        rating.classList.add("product-rating")
+        rating.textContent = `Rating: ${product.rating}`
+
+        const price = document.createElement("p")
+        price.classList.add("product-price")
+        price.textContent = `Price: $${product.price}`
+
+        const cartBtn = document.createElement("button")
+        cartBtn.classList.add("to-cart-btn")
+        cartBtn.type = "button"
+        cartBtn.textContent = "Add to cart"
+
+        info.append(title, description, category, rating, price, cartBtn)
+        card.append(image, info)
+        productsGrid.appendChild(card)
+    });
+}
+
 //Initieringsskript
 const initApp = async () => {
     const products = await fetchProducts(apiUrl);
-
+    
     if (Array.isArray(products)) {
         allProducts = products;
     }
-
-    console.log("allProducts:", allProducts);
+    renderProducts(allProducts)
 };
 
 document.addEventListener("DOMContentLoaded", initApp)
