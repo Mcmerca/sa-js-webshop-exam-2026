@@ -1,34 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Multi-purpose store</title>
 
-    <link rel="stylesheet" href="style.css">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-purpose store</title>
+
+  <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-    <header class="site-header">
+  <header class="site-header">
     <div class="container header-inner">
       <a href="#" class="brand">Nordic Shop</a>
 
       <div class="header-actions">
-        <label for="search-input" class="sr-only">Sök produkter</label>
-        <input
-          id="search-input"
-          class="search-input"
-          type="search"
-          placeholder="Sök produkter..."
-        />
+        <label for="search-input" class="sr-only">Search products</label>
+        <input id="search-input" class="search-input" type="search" placeholder="Search products..." disabled />
 
-        <button
-          id="cart-toggle-btn"
-          class="cart-btn"
-          type="button"
-          aria-expanded="false"
-          aria-controls="cart-drawer"
-        >
-          Varukorg <span id="cart-count" class="cart-badge">0</span>
+        <button id="cart-toggle-btn" class="cart-btn" type="button" aria-expanded="false" aria-controls="cart-drawer">
+          Cart <span id="cart-count" class="cart-badge">0</span>
         </button>
       </div>
     </div>
@@ -37,15 +28,15 @@
   <main class="container main-content">
     <section class="toolbar" aria-label="Filtrering och sortering">
       <div class="filter-group">
-        <label for="category-select">Kategori</label>
-        <select id="category-select" class="select-control">
-          <option value="all">Alla kategorier</option>
+        <label for="category-select">Category</label>
+        <select id="category-select" class="select-control" disabled>
+          <option value="all">All categories</option>
         </select>
       </div>
 
       <div class="filter-group">
-        <label for="sort-select">Sortera</label>
-        <select id="sort-select" class="select-control">
+        <label for="sort-select">Sort</label>
+        <select id="sort-select" class="select-control" disabled>
           <option value="default">Standard</option>
           <option value="price-asc">Pris: lägst till högst</option>
           <option value="price-desc">Pris: högst till lägst</option>
@@ -62,15 +53,16 @@
 
   <aside id="cart-drawer" class="cart-drawer" aria-label="Varukorg" hidden>
     <div class="cart-header">
-      <h2>Din varukorg</h2>
+      <h2>Your Cart</h2>
       <button id="cart-close-btn" type="button" aria-label="Stäng varukorg">✕</button>
     </div>
     <div id="cart-items" class="cart-items"></div>
     <div class="cart-footer">
-      <p class="cart-total">Totalt: <strong id="cart-total">0 kr</strong></p>
-      <button id="checkout-btn" class="btn-primary" type="button">Gå till kassan</button>
+      <p class="cart-total">Total: <strong id="cart-total">$ 0</strong></p>
+      <button id="checkout-btn" class="btn-primary" type="button">Checkout</button>
     </div>
   </aside>
-    <script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
+
 </html>

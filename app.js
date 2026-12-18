@@ -1,9 +1,11 @@
-
-
 //Elementhämtning
 const statusEl = document.getElementById("status-message")
 const productsGrid = document.getElementById("product-grid")
- 
+const searchInput = document.getElementById("search-input")
+const categorySelector = document.getElementById("category-select")
+const sortSelector = document.getElementById("sort-select")
+
+
 const apiUrl = "https://dummyjson.com/products";
 
 let allProducts = []
@@ -25,16 +27,16 @@ const fetchProducts = async (url) => {
         if (!Array.isArray(data.products)) {
             throw new Error("Oväntat format, objektet innehåller inga produkter");
         }
-        
+
         setStatus(statusEl, "finished");
         return data.products;
 
     } catch (error) {
         console.error(error);
         const userMessage = `${error.message}. Försök att ladda om`;
-        setStatus(statusEl, "error", userMessage);    
+        setStatus(statusEl, "error", userMessage);
         return null;
-    } 
+    }
 }
 
 //Modulär hjälpfunktion för att sätta status på ett DOM-element
@@ -57,6 +59,12 @@ const setStatus = (domEl, state, message) => {
             domEl.classList.remove("loader");
             break;
 
+        case "no matches":
+            domEl.hidden = false;
+            domEl.textContent = message;
+            domEl.classList.remove("loader");
+            break
+
         case "finished":
             domEl.hidden = true;
             domEl.textContent = "";
@@ -74,19 +82,23 @@ const renderProducts = (productArr) => {
     if (!Array.isArray(productArr) || !productsGrid) {
         return
     }
-
     productsGrid.textContent = ""
-    
+    if (productArr.length === 0) {
+        setStatus(statusEl, "no matches", "No matches found")
+        return
+    }
+    setStatus(statusEl, "finished")
+
     productArr.forEach(product => {
         const card = document.createElement("div")
         card.classList.add("product-card")
-        
+
         const info = document.createElement("div");
         info.classList.add("product-info");
 
         const image = document.createElement("img");
         image.src = product.thumbnail;
-        image.alt = product.title;
+        image.alt = product.title || "Product image";
 
         const title = document.createElement("h3");
         title.classList.add("product-title");
@@ -95,7 +107,7 @@ const renderProducts = (productArr) => {
         const description = document.createElement("p")
         description.classList.add("product-description")
         description.textContent = product.description
-        
+
         const category = document.createElement("p")
         category.classList.add("product-category")
         category.textContent = `Category: ${product.category}`
@@ -119,14 +131,101 @@ const renderProducts = (productArr) => {
     });
 }
 
+//Dynamiska kategorier
+const renderCategories = (productList) => {
+    if (!Array.isArray(productList || !categorySelector)) {
+        return
+    }
+
+    const allCategories = productList.map((product) => product.category)
+    const uniqueCategories = new Set(allCategories)
+
+    uniqueCategories.forEach((category) => {
+        if (typeof category !== "string" || category.trim() === "") {
+            return
+        }
+
+        const trimmed = category.trim();
+        const label = trimmed
+            .replaceAll("-", " ")   //Bad ai om hjälp med denna
+            .split(/\s+/)           //Bad ai om hjälp med denna
+            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(" ");             //Bad ai om hjälp med denna
+
+        categorySelector.add(new Option(label, category));
+
+    })
+
+}
+
+// Filtreringsfunktion
+const categoryFiltering = (productList) => {
+    if (!Array.isArray(productList) || !categorySelector) {
+        return []
+    }
+
+    const selectedCategory = categorySelector.value
+
+    const filteredList = productList.filter((item) => {
+        if (selectedCategory === "all" || selectedCategory === item.category) {
+            return true
+        } else {
+            return false
+        }
+    })
+
+    return filteredList
+}
+
+//Sökfunktion
+const searchFiltering = (productList) => {
+    if (!Array.isArray(productList || !searchInput)) {
+        return []
+    }
+
+    const searchQuery = searchInput.value.trim().toLowerCase()
+
+    if (searchQuery === "") {
+        return productList
+    }
+
+    return productList.filter((product) => {
+        //felhantering inuti matchning
+        if (!product || typeof product.title !== "string") {
+            return false
+        }
+
+        return product.title.trim().toLowerCase().includes(searchQuery)
+    })
+
+}
+//Hjälpfunktion för sök & filtrering
+const applyFilters = () => {
+    const byCategory = categoryFiltering(allProducts)
+    const bySearch = searchFiltering(byCategory)
+    renderProducts(bySearch)
+}
+
+
+
 //Initieringsskript
 const initApp = async () => {
     const products = await fetchProducts(apiUrl);
-    
-    if (Array.isArray(products)) {
+
+    if (!Array.isArray(products)) {
+        return;
+    } else {
         allProducts = products;
+        renderProducts(allProducts)
+        renderCategories(allProducts)
+        searchInput.disabled = false
+        categorySelector.disabled = false
+        sortSelector.disabled = false
     }
-    renderProducts(allProducts)
+
 };
 
+//Eventlyssnare
 document.addEventListener("DOMContentLoaded", initApp)
+categorySelector.addEventListener("change", applyFilters)
+searchInput.addEventListener("input", applyFilters)
