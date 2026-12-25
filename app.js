@@ -1,5 +1,9 @@
 //Elementhämtning
 const statusEl = document.getElementById("status-message")
+const productsGrid = document.getElementById("product-grid")
+const searchInput = document.getElementById("search-input")
+const categorySelector = document.getElementById("category-select")
+const sortSelector = document.getElementById("sort-select")
 
 const apiUrl = "https://dummyjson.com/products";
 
@@ -22,16 +26,16 @@ const fetchProducts = async (url) => {
         if (!Array.isArray(data.products)) {
             throw new Error("Oväntat format, objektet innehåller inga produkter");
         }
-        
+
         setStatus(statusEl, "finished");
         return data.products;
 
     } catch (error) {
         console.error(error);
         const userMessage = `${error.message}. Försök att ladda om`;
-        setStatus(statusEl, "error", userMessage);    
+        setStatus(statusEl, "error", userMessage);
         return null;
-    } 
+    }
 }
 
 //Modulär hjälpfunktion för att sätta status på ett DOM-element
@@ -54,6 +58,12 @@ const setStatus = (domEl, state, message) => {
             domEl.classList.remove("loader");
             break;
 
+        case "no matches":
+            domEl.hidden = false;
+            domEl.textContent = message;
+            domEl.classList.remove("loader");
+            break
+
         case "finished":
             domEl.hidden = true;
             domEl.textContent = "";
@@ -66,15 +76,182 @@ const setStatus = (domEl, state, message) => {
     }
 };
 
+//Dynamisk hämtning och skapande av produktkort
+const renderProducts = (productArr) => {
+    if (!Array.isArray(productArr) || !productsGrid) {
+        return
+    }
+    productsGrid.textContent = ""
+    if (productArr.length === 0) {
+        setStatus(statusEl, "no matches", "No matches found")
+        return
+    }
+    setStatus(statusEl, "finished")
+
+    productArr.forEach(product => {
+        const card = document.createElement("div")
+        card.classList.add("product-card")
+
+        const info = document.createElement("div");
+        info.classList.add("product-info");
+
+        const image = document.createElement("img");
+        image.src = product.thumbnail;
+        image.alt = product.title || "Product image";
+
+        const title = document.createElement("h3");
+        title.classList.add("product-title");
+        title.textContent = product.title
+
+        const description = document.createElement("p")
+        description.classList.add("product-description")
+        description.textContent = product.description
+
+        const category = document.createElement("p")
+        category.classList.add("product-category")
+        category.textContent = `Category: ${product.category}`
+
+        const rating = document.createElement("p")
+        rating.classList.add("product-rating")
+        rating.textContent = `Rating: ${product.rating}`
+
+        const price = document.createElement("p")
+        price.classList.add("product-price")
+        price.textContent = `Price: $${product.price}`
+
+        const cartBtn = document.createElement("button")
+        cartBtn.classList.add("to-cart-btn")
+        cartBtn.type = "button"
+        cartBtn.textContent = "Add to cart"
+
+        info.append(title, description, category, rating, price, cartBtn)
+        card.append(image, info)
+        productsGrid.appendChild(card)
+    });
+}
+
+//Dynamiska kategorier
+const renderCategories = (productList) => {
+    if (!Array.isArray(productList) || !categorySelector) {
+        return
+    }
+
+    const allCategories = productList.map((product) => product.category)
+    const uniqueCategories = new Set(allCategories)
+
+    uniqueCategories.forEach((category) => {
+        if (typeof category !== "string" || category.trim() === "") {
+            return
+        }
+
+        const trimmed = category.trim();
+        const label = trimmed
+            .replaceAll("-", " ")
+            .split(/\s+/)
+            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(" ");
+
+        categorySelector.add(new Option(label, category));
+
+    })
+
+}
+
+// Filtreringsfunktion
+const categoryFiltering = (productList) => {
+    if (!Array.isArray(productList) || !categorySelector) {
+        return []
+    }
+
+    const selectedCategory = categorySelector.value
+
+    const filteredList = productList.filter((item) => {
+        if (selectedCategory === "all" || selectedCategory === item.category) {
+            return true
+        } else {
+            return false
+        }
+    })
+
+    return filteredList
+}
+
+//Sökfunktion
+const searchFiltering = (productList) => {
+    if (!Array.isArray(productList) || !searchInput) {
+        return []
+    }
+
+    const searchQuery = searchInput.value.trim().toLowerCase()
+
+    if (searchQuery === "") {
+        return productList
+    }
+
+    return productList.filter((product) => {
+        //felhantering inuti matchning
+        if (!product || typeof product.title !== "string") {
+            return false
+        }
+
+        return product.title.trim().toLowerCase().includes(searchQuery)
+    })
+
+}
+
+//Uppslagsverk för sorteringsfunktionen
+const sortOptions = {
+    priceAscending: (a, b) => a.price - b.price,
+    priceDescending: (a, b) => b.price - a.price,
+    ratingAscending: (a, b) => a.rating - b.rating,
+    ratingDescending: (a, b) => b.rating - a.rating,
+}
+
+//Sorteringsfunktion
+const sortProducts = (productList, option) => {
+    if (!Array.isArray(productList)) {
+        return []
+    }
+
+    const newArr = [...productList]
+    const compare = sortOptions[option]
+
+    if (compare === undefined) {
+        return newArr
+    }
+
+    return newArr.sort(compare)
+}
+
+//Hjälpfunktion för initiering av sök, filtrering & sortering
+const applyFilters = () => {
+    const byCategory = categoryFiltering(allProducts)
+    const bySearch = searchFiltering(byCategory)
+    const bySort = sortProducts(bySearch, sortSelector.value)
+    renderProducts(bySort)
+}
+
 //Initieringsskript
 const initApp = async () => {
     const products = await fetchProducts(apiUrl);
 
-    if (Array.isArray(products)) {
+    if (!Array.isArray(products)) {
+        return;
+    } else {
         allProducts = products;
+        renderProducts(allProducts)
+        renderCategories(allProducts)
+        searchInput.disabled = false
+        categorySelector.disabled = false
+        sortSelector.disabled = false
     }
 
-    console.log("allProducts:", allProducts);
 };
 
+
+//Eventlyssnare
 document.addEventListener("DOMContentLoaded", initApp)
+categorySelector.addEventListener("change", applyFilters)
+searchInput.addEventListener("input", applyFilters)
+sortSelector.addEventListener("change", applyFilters)
+
