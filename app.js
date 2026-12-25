@@ -209,6 +209,10 @@ const sortOptions = {
 
 //Sorteringsfunktion
 const sortProducts = (productList, option) => {
+    if (!Array.isArray(productList)) {
+        return []
+    }
+
     const newArr = [...productList]
     const compare = sortOptions[option]
 
@@ -243,8 +247,6 @@ const initApp = async () => {
     }
 
 };
-
-//felsökning för att ta ut värde
 
 
 //Eventlyssnare
