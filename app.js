@@ -5,7 +5,6 @@ const searchInput = document.getElementById("search-input")
 const categorySelector = document.getElementById("category-select")
 const sortSelector = document.getElementById("sort-select")
 
-
 const apiUrl = "https://dummyjson.com/products";
 
 let allProducts = []
@@ -133,7 +132,7 @@ const renderProducts = (productArr) => {
 
 //Dynamiska kategorier
 const renderCategories = (productList) => {
-    if (!Array.isArray(productList || !categorySelector)) {
+    if (!Array.isArray(productList) || !categorySelector) {
         return
     }
 
@@ -147,10 +146,10 @@ const renderCategories = (productList) => {
 
         const trimmed = category.trim();
         const label = trimmed
-            .replaceAll("-", " ")   //Bad ai om hjälp med denna
-            .split(/\s+/)           //Bad ai om hjälp med denna
+            .replaceAll("-", " ")
+            .split(/\s+/)
             .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-            .join(" ");             //Bad ai om hjälp med denna
+            .join(" ");
 
         categorySelector.add(new Option(label, category));
 
@@ -179,7 +178,7 @@ const categoryFiltering = (productList) => {
 
 //Sökfunktion
 const searchFiltering = (productList) => {
-    if (!Array.isArray(productList || !searchInput)) {
+    if (!Array.isArray(productList) || !searchInput) {
         return []
     }
 
@@ -199,14 +198,34 @@ const searchFiltering = (productList) => {
     })
 
 }
-//Hjälpfunktion för sök & filtrering
+
+//Uppslagsverk för sorteringsfunktionen
+const sortOptions = {
+    priceAscending: (a, b) => a.price - b.price,
+    priceDescending: (a, b) => b.price - a.price,
+    ratingAscending: (a, b) => a.rating - b.rating,
+    ratingDescending: (a, b) => b.rating - a.rating,
+}
+
+//Sorteringsfunktion
+const sortProducts = (productList, option) => {
+    const newArr = [...productList]
+    const compare = sortOptions[option]
+
+    if (compare === undefined) {
+        return newArr
+    }
+
+    return newArr.sort(compare)
+}
+
+//Hjälpfunktion för initiering av sök, filtrering & sortering
 const applyFilters = () => {
     const byCategory = categoryFiltering(allProducts)
     const bySearch = searchFiltering(byCategory)
-    renderProducts(bySearch)
+    const bySort = sortProducts(bySearch, sortSelector.value)
+    renderProducts(bySort)
 }
-
-
 
 //Initieringsskript
 const initApp = async () => {
@@ -225,7 +244,12 @@ const initApp = async () => {
 
 };
 
+//felsökning för att ta ut värde
+
+
 //Eventlyssnare
 document.addEventListener("DOMContentLoaded", initApp)
 categorySelector.addEventListener("change", applyFilters)
 searchInput.addEventListener("input", applyFilters)
+sortSelector.addEventListener("change", applyFilters)
+
