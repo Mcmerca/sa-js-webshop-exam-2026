@@ -1,9 +1,16 @@
+
 //Elementhämtning
 const statusEl = document.getElementById("status-message")
 const productsGrid = document.getElementById("product-grid")
 const searchInput = document.getElementById("search-input")
 const categorySelector = document.getElementById("category-select")
 const sortSelector = document.getElementById("sort-select")
+const cartDrawer = document.getElementById("cart-drawer")
+const cartOpenBtn = document.getElementById("cart-toggle-btn")
+const cartCloseBtn = document.getElementById("cart-close-btn")
+const toCart = document.getElementById("to-cart-btn")
+const cartCount = document.getElementById("cart-count")
+const cartItemsContainer = document.getElementById("cart-items")
 
 const apiUrl = "https://dummyjson.com/products";
 
@@ -123,6 +130,12 @@ const renderProducts = (productArr) => {
         cartBtn.classList.add("to-cart-btn")
         cartBtn.type = "button"
         cartBtn.textContent = "Add to cart"
+        cartBtn.dataset.productId = String(product.id)
+        cartBtn.addEventListener("click", () => {
+            addToCart(product.id)
+            toggleCart(true)
+        })
+
 
         info.append(title, description, category, rating, price, cartBtn)
         card.append(image, info)
@@ -231,6 +244,147 @@ const applyFilters = () => {
     renderProducts(bySort)
 }
 
+//Varukorg-logik
+let cart = []
+let activeProductId = null
+
+const getProductById = (productId) => {
+    return allProducts.find(product => product.id === productId)
+}
+
+const addToCart = (productId) => {
+    const product = getProductById(productId)
+    if (!product) return
+
+    const existingItem = cart.find(product => product.id === productId)
+
+    if (existingItem) {
+        existingItem.quantity += 1
+    } else {
+        cart.push({ id: productId, quantity: 1 })
+    }
+
+    syncCart()
+}
+
+const removeFromCart = (productId) => {
+    cart = cart.filter((product) => product.id !== productId)
+    syncCart()
+}
+
+const decreaseQuantity = (productId) => {
+    const existingItem = cart.find(product => product.id === productId)
+
+    if (!existingItem) return
+
+    existingItem.quantity -= 1
+
+    if (existingItem.quantity <= 0) {
+        removeFromCart(productId)
+        return
+    }
+
+    syncCart()
+}
+
+const updateCartBadge = () => {
+    const totalCount = cart.reduce((sum, product) => sum + product.quantity, 0)
+    cartCount.textContent = totalCount
+}
+
+const renderCartItems = () => {
+    cartItemsContainer.replaceChildren()
+
+    if (cart.length === 0) {
+        const emptyCartMsg = document.createElement("p")
+        emptyCartMsg.textContent = "Your cart is empty"
+        emptyCartMsg.classList.add("cart-empty")
+        cartItemsContainer.appendChild(emptyCartMsg)
+        return
+    }
+
+    cart.forEach((item) => {
+        const product = getProductById(item.id)
+        if (!product) return
+
+        const row = document.createElement("div")
+        row.classList.add("cart-item")
+
+        const img = document.createElement("img")
+        img.src = product.thumbnail
+        img.alt = product.title
+        img.classList.add("cart-item-thumb")
+
+        const infoWrapper = document.createElement("div")
+        infoWrapper.classList.add("cart-item-info")
+
+        const title = document.createElement("h4")
+        title.classList.add("cart-item-title")
+        title.textContent = product.title
+
+        const price = document.createElement("span")
+        price.textContent = `$${product.price}/pcs`
+        price.classList.add("cart-item-unit-price")
+
+        const controlWrapper = document.createElement("div")
+        controlWrapper.classList.add("cart-item-controls")
+
+        const minusBtn = document.createElement("button")
+        minusBtn.type = "button"
+        minusBtn.textContent = "-"
+        minusBtn.classList.add("cart-qty-btn")
+        minusBtn.addEventListener("click", () => decreaseQuantity(item.id))
+
+        const quantity = document.createElement("span")
+        quantity.textContent = `Qty: ${item.quantity}`
+        quantity.classList.add("cart-item-qty")
+
+        const plusBtn = document.createElement("button")
+        plusBtn.type = "button"
+        plusBtn.textContent = "+"
+        plusBtn.classList.add("cart-qty-btn")
+        plusBtn.addEventListener("click", () => addToCart(item.id))
+
+        const removeBtn = document.createElement("button")
+        removeBtn.type = "button"
+        removeBtn.labels = "aria-label"
+        removeBtn.textContent = "🗑️"
+        removeBtn.classList.add("cart-remove-btn")
+        removeBtn.addEventListener("click", () => removeFromCart(item.id))
+
+        const subTotal = document.createElement("span")
+        subTotal.classList.add("cart-item-subtotal")
+        subTotal.textContent = `$${(product.price * item.quantity).toFixed(2)}`
+
+        infoWrapper.append(title, price)
+        controlWrapper.append(minusBtn, quantity, plusBtn)
+        row.append(img, infoWrapper, controlWrapper, removeBtn, subTotal)
+        cartItemsContainer.appendChild(row)
+
+    })
+}
+
+const syncCart = () => {
+    updateCartBadge()
+    renderCartItems()
+}
+
+const toggleCart = (isOpen) => {
+    cartDrawer.hidden = !isOpen
+}
+
+const initCart = () => {
+    cartOpenBtn.addEventListener("click", () => toggleCart(true))
+    cartCloseBtn.addEventListener("click", () => toggleCart(false))
+
+    toCart?.addEventListener("click", () => {
+        if (activeProductId === null) return
+        addToCart(activeProductId)
+        toggleCart(true)
+    })
+    syncCart()
+}
+
 //Initieringsskript
 const initApp = async () => {
     const products = await fetchProducts(apiUrl);
@@ -244,14 +398,16 @@ const initApp = async () => {
         searchInput.disabled = false
         categorySelector.disabled = false
         sortSelector.disabled = false
+        initCart()
     }
 
 };
-
 
 //Eventlyssnare
 document.addEventListener("DOMContentLoaded", initApp)
 categorySelector.addEventListener("change", applyFilters)
 searchInput.addEventListener("input", applyFilters)
 sortSelector.addEventListener("change", applyFilters)
+
+
 
