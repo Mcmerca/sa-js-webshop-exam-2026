@@ -11,6 +11,8 @@ const cartCloseBtn = document.getElementById("cart-close-btn")
 const toCart = document.getElementById("to-cart-btn")
 const cartCount = document.getElementById("cart-count")
 const cartItemsContainer = document.getElementById("cart-items")
+const cartTotal = document.getElementById("cart-total")
+const checkoutBtn = document.getElementById("checkout-btn")
 
 const apiUrl = "https://dummyjson.com/products";
 
@@ -254,6 +256,7 @@ const getProductById = (productId) => {
 
 const addToCart = (productId) => {
     const product = getProductById(productId)
+
     if (!product) return
 
     const existingItem = cart.find(product => product.id === productId)
@@ -264,12 +267,12 @@ const addToCart = (productId) => {
         cart.push({ id: productId, quantity: 1 })
     }
 
-    syncCart()
+    commitCart()
 }
 
 const removeFromCart = (productId) => {
     cart = cart.filter((product) => product.id !== productId)
-    syncCart()
+    commitCart()
 }
 
 const decreaseQuantity = (productId) => {
@@ -284,7 +287,7 @@ const decreaseQuantity = (productId) => {
         return
     }
 
-    syncCart()
+    commitCart()
 }
 
 const updateCartBadge = () => {
@@ -347,7 +350,6 @@ const renderCartItems = () => {
 
         const removeBtn = document.createElement("button")
         removeBtn.type = "button"
-        removeBtn.labels = "aria-label"
         removeBtn.textContent = "🗑️"
         removeBtn.classList.add("cart-remove-btn")
         removeBtn.addEventListener("click", () => removeFromCart(item.id))
@@ -364,9 +366,100 @@ const renderCartItems = () => {
     })
 }
 
+const calculateCartTotal = () => {
+    const totalPrice = cart.reduce((sum, item) => {
+        const product = getProductById(item.id)
+
+        if (!product) return sum
+
+        return sum + product.price * item.quantity
+    }, 0)
+
+    return (totalPrice).toFixed(2)
+}
+
+const CART_STORAGE_KEY = "shopping_cart_v1"
+
+const isValidCartItem = (item) => {
+    return (
+        typeof item === "object" &&
+        item !== null &&
+        Number.isInteger(item.id) &&
+        item.id > 0 &&
+        Number.isInteger(item.quantity) &&
+        item.quantity > 0
+    )
+}
+
+const saveCart = (cartItems) => {
+    if (!Array.isArray(cartItems)) {
+        console.warn("saveCart cancelled: An array is expected")
+        return false
+    }
+
+    try {
+        if (cartItems.length === 0) {
+            localStorage.removeItem(CART_STORAGE_KEY)
+            return true
+        }
+
+        const serialized = JSON.stringify(cartItems)
+        localStorage.setItem(CART_STORAGE_KEY, serialized)
+        return true
+    } catch (error) {
+        console.error("Couldn't save shopping cart to localStorage:", error)
+        return false
+    }
+}
+
+const loadCart = () => {
+    try {
+        const rawValue = localStorage.getItem(CART_STORAGE_KEY)
+        if (rawValue === null) {
+            return []
+        }
+
+        const parsed = JSON.parse(rawValue)
+        if (!Array.isArray(parsed)) {
+            localStorage.removeItem(CART_STORAGE_KEY)
+            return []
+        }
+
+        const sanitizedCart = parsed.filter(isValidCartItem)
+        if (sanitizedCart.length !== parsed.length) {
+            saveCart(sanitizedCart)
+        }
+
+        return sanitizedCart
+    } catch (error) {
+        console.error("Corrupt data in saved shopping cart, resetting: ", error)
+        localStorage.removeItem(CART_STORAGE_KEY)
+        return []
+    }
+}
+
+const orderConfirmation = () => {
+    if (cart.length === 0) {
+        return
+    }
+    alert(`An order valued at $${calculateCartTotal()} is confirmed, and in progress.`)
+    cart = []
+    commitCart()
+    toggleCart(false)
+}
+
+const commitCart = () => {
+    saveCart(cart)
+    syncCart()
+}
+
 const syncCart = () => {
+    if (checkoutBtn) {
+        checkoutBtn.disabled = cart.length === 0
+    }
     updateCartBadge()
     renderCartItems()
+    cartTotal.textContent = `$ ${calculateCartTotal()}`
 }
 
 const toggleCart = (isOpen) => {
@@ -382,6 +475,15 @@ const initCart = () => {
         addToCart(activeProductId)
         toggleCart(true)
     })
+
+    const loadedCart = loadCart()
+    const validCatalogCart = loadedCart.filter((item) => getProductById(item.id) !== undefined)
+
+    cart = validCatalogCart
+    if (validCatalogCart.length !== loadedCart.length) {
+        saveCart(cart)
+    }
+
     syncCart()
 }
 
@@ -408,6 +510,7 @@ document.addEventListener("DOMContentLoaded", initApp)
 categorySelector.addEventListener("change", applyFilters)
 searchInput.addEventListener("input", applyFilters)
 sortSelector.addEventListener("change", applyFilters)
+checkoutBtn?.addEventListener("click", orderConfirmation)
 
 
 
