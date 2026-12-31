@@ -1,9 +1,18 @@
+
 //Elementhämtning
 const statusEl = document.getElementById("status-message")
 const productsGrid = document.getElementById("product-grid")
 const searchInput = document.getElementById("search-input")
 const categorySelector = document.getElementById("category-select")
 const sortSelector = document.getElementById("sort-select")
+const cartDrawer = document.getElementById("cart-drawer")
+const cartOpenBtn = document.getElementById("cart-toggle-btn")
+const cartCloseBtn = document.getElementById("cart-close-btn")
+const toCart = document.getElementById("to-cart-btn")
+const cartCount = document.getElementById("cart-count")
+const cartItemsContainer = document.getElementById("cart-items")
+const cartTotal = document.getElementById("cart-total")
+const checkoutBtn = document.getElementById("checkout-btn")
 
 const apiUrl = "https://dummyjson.com/products";
 
@@ -123,6 +132,12 @@ const renderProducts = (productArr) => {
         cartBtn.classList.add("to-cart-btn")
         cartBtn.type = "button"
         cartBtn.textContent = "Add to cart"
+        cartBtn.dataset.productId = String(product.id)
+        cartBtn.addEventListener("click", () => {
+            addToCart(product.id)
+            toggleCart(true)
+        })
+
 
         info.append(title, description, category, rating, price, cartBtn)
         card.append(image, info)
@@ -231,6 +246,247 @@ const applyFilters = () => {
     renderProducts(bySort)
 }
 
+//Varukorg-logik
+let cart = []
+let activeProductId = null
+
+const getProductById = (productId) => {
+    return allProducts.find(product => product.id === productId)
+}
+
+const addToCart = (productId) => {
+    const product = getProductById(productId)
+
+    if (!product) return
+
+    const existingItem = cart.find(product => product.id === productId)
+
+    if (existingItem) {
+        existingItem.quantity += 1
+    } else {
+        cart.push({ id: productId, quantity: 1 })
+    }
+
+    commitCart()
+}
+
+const removeFromCart = (productId) => {
+    cart = cart.filter((product) => product.id !== productId)
+    commitCart()
+}
+
+const decreaseQuantity = (productId) => {
+    const existingItem = cart.find(product => product.id === productId)
+
+    if (!existingItem) return
+
+    existingItem.quantity -= 1
+
+    if (existingItem.quantity <= 0) {
+        removeFromCart(productId)
+        return
+    }
+
+    commitCart()
+}
+
+const updateCartBadge = () => {
+    const totalCount = cart.reduce((sum, product) => sum + product.quantity, 0)
+    cartCount.textContent = totalCount
+}
+
+const renderCartItems = () => {
+    cartItemsContainer.replaceChildren()
+
+    if (cart.length === 0) {
+        const emptyCartMsg = document.createElement("p")
+        emptyCartMsg.textContent = "Your cart is empty"
+        emptyCartMsg.classList.add("cart-empty")
+        cartItemsContainer.appendChild(emptyCartMsg)
+        return
+    }
+
+    cart.forEach((item) => {
+        const product = getProductById(item.id)
+        if (!product) return
+
+        const row = document.createElement("div")
+        row.classList.add("cart-item")
+
+        const img = document.createElement("img")
+        img.src = product.thumbnail
+        img.alt = product.title
+        img.classList.add("cart-item-thumb")
+
+        const infoWrapper = document.createElement("div")
+        infoWrapper.classList.add("cart-item-info")
+
+        const title = document.createElement("h4")
+        title.classList.add("cart-item-title")
+        title.textContent = product.title
+
+        const price = document.createElement("span")
+        price.textContent = `$${product.price}/pcs`
+        price.classList.add("cart-item-unit-price")
+
+        const controlWrapper = document.createElement("div")
+        controlWrapper.classList.add("cart-item-controls")
+
+        const minusBtn = document.createElement("button")
+        minusBtn.type = "button"
+        minusBtn.textContent = "-"
+        minusBtn.classList.add("cart-qty-btn")
+        minusBtn.addEventListener("click", () => decreaseQuantity(item.id))
+
+        const quantity = document.createElement("span")
+        quantity.textContent = `Qty: ${item.quantity}`
+        quantity.classList.add("cart-item-qty")
+
+        const plusBtn = document.createElement("button")
+        plusBtn.type = "button"
+        plusBtn.textContent = "+"
+        plusBtn.classList.add("cart-qty-btn")
+        plusBtn.addEventListener("click", () => addToCart(item.id))
+
+        const removeBtn = document.createElement("button")
+        removeBtn.type = "button"
+        removeBtn.textContent = "🗑️"
+        removeBtn.classList.add("cart-remove-btn")
+        removeBtn.addEventListener("click", () => removeFromCart(item.id))
+
+        const subTotal = document.createElement("span")
+        subTotal.classList.add("cart-item-subtotal")
+        subTotal.textContent = `$${(product.price * item.quantity).toFixed(2)}`
+
+        infoWrapper.append(title, price)
+        controlWrapper.append(minusBtn, quantity, plusBtn)
+        row.append(img, infoWrapper, controlWrapper, removeBtn, subTotal)
+        cartItemsContainer.appendChild(row)
+
+    })
+}
+
+const calculateCartTotal = () => {
+    const totalPrice = cart.reduce((sum, item) => {
+        const product = getProductById(item.id)
+
+        if (!product) return sum
+
+        return sum + product.price * item.quantity
+    }, 0)
+
+    return (totalPrice).toFixed(2)
+}
+
+const CART_STORAGE_KEY = "shopping_cart_v1"
+
+const isValidCartItem = (item) => {
+    return (
+        typeof item === "object" &&
+        item !== null &&
+        Number.isInteger(item.id) &&
+        item.id > 0 &&
+        Number.isInteger(item.quantity) &&
+        item.quantity > 0
+    )
+}
+
+const saveCart = (cartItems) => {
+    if (!Array.isArray(cartItems)) {
+        console.warn("saveCart cancelled: An array is expected")
+        return false
+    }
+
+    try {
+        if (cartItems.length === 0) {
+            localStorage.removeItem(CART_STORAGE_KEY)
+            return true
+        }
+
+        const serialized = JSON.stringify(cartItems)
+        localStorage.setItem(CART_STORAGE_KEY, serialized)
+        return true
+    } catch (error) {
+        console.error("Couldn't save shopping cart to localStorage:", error)
+        return false
+    }
+}
+
+const loadCart = () => {
+    try {
+        const rawValue = localStorage.getItem(CART_STORAGE_KEY)
+        if (rawValue === null) {
+            return []
+        }
+
+        const parsed = JSON.parse(rawValue)
+        if (!Array.isArray(parsed)) {
+            localStorage.removeItem(CART_STORAGE_KEY)
+            return []
+        }
+
+        const sanitizedCart = parsed.filter(isValidCartItem)
+        if (sanitizedCart.length !== parsed.length) {
+            saveCart(sanitizedCart)
+        }
+
+        return sanitizedCart
+    } catch (error) {
+        console.error("Corrupt data in saved shopping cart, resetting: ", error)
+        localStorage.removeItem(CART_STORAGE_KEY)
+        return []
+    }
+}
+
+const orderConfirmation = () => {
+    if (cart.length === 0) {
+        return
+    }
+    alert(`An order valued at $${calculateCartTotal()} is confirmed, and in progress.`)
+    cart = []
+    commitCart()
+    toggleCart(false)
+}
+
+const commitCart = () => {
+    saveCart(cart)
+    syncCart()
+}
+
+const syncCart = () => {
+    if (checkoutBtn) {
+        checkoutBtn.disabled = cart.length === 0
+    }
+    updateCartBadge()
+    renderCartItems()
+    cartTotal.textContent = `$ ${calculateCartTotal()}`
+}
+
+const toggleCart = (isOpen) => {
+    cartDrawer.hidden = !isOpen
+}
+
+const initCart = () => {
+    cartOpenBtn.addEventListener("click", () => toggleCart(true))
+    cartCloseBtn.addEventListener("click", () => toggleCart(false))
+
+    toCart?.addEventListener("click", () => {
+        if (activeProductId === null) return
+        addToCart(activeProductId)
+        toggleCart(true)
+    })
+
+    const loadedCart = loadCart()
+    const validCatalogCart = loadedCart.filter((item) => getProductById(item.id) !== undefined)
+
+    cart = validCatalogCart
+    if (validCatalogCart.length !== loadedCart.length) {
+        saveCart(cart)
+    }
+
+    syncCart()
+}
+
 //Initieringsskript
 const initApp = async () => {
     const products = await fetchProducts(apiUrl);
@@ -244,14 +500,17 @@ const initApp = async () => {
         searchInput.disabled = false
         categorySelector.disabled = false
         sortSelector.disabled = false
+        initCart()
     }
 
 };
-
 
 //Eventlyssnare
 document.addEventListener("DOMContentLoaded", initApp)
 categorySelector.addEventListener("change", applyFilters)
 searchInput.addEventListener("input", applyFilters)
 sortSelector.addEventListener("change", applyFilters)
+checkoutBtn?.addEventListener("click", orderConfirmation)
+
+
 
