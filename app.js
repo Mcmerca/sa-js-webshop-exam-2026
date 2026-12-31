@@ -220,6 +220,8 @@ const sortOptions = {
     priceDescending: (a, b) => b.price - a.price,
     ratingAscending: (a, b) => a.rating - b.rating,
     ratingDescending: (a, b) => b.rating - a.rating,
+    titleAscending: (a, b) => a.title.localeCompare(b.title, "en"),
+    titleDescending: (a, b) => b.title.localeCompare(a.title, "en")
 }
 
 //Sorteringsfunktion
