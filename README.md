@@ -57,6 +57,12 @@ Gemini används som en projektledare när det gäller att skapa upp olika issues
 - **Centraliserad orkestrering (`applyFilters`):** En gemensam funktion kedjar ihop kategorifilter -> sökfilter -> sortering -> rendering utifrån `allProducts`. Eftersom alla filter alltid beräknas om från källistan bevaras det aktiva tillståndet oavsett vilken kontroll användaren ändrar.
 - **Låsta kontroller tills laddning är klar (`initApp`):** `#search-input`, `#category-select` och `#sort-select` är inaktiverade (`disabled`) i HTML:en från start och låses upp först när `fetchProducts` har validerats och `allProducts` är ifylld. Det förhindrar att användaren interagerar med filter innan datan finns på plats vid exempelvis hög nätverks-latency.
 
+### KB-07.5 – Alfabetisk sortering & språkanpassning (`feature/catalog-filter`, PR #22)
+
+- Utökat `sortOptions` i `app.js` med `titleAscending` och `titleDescending` baserat på `localeCompare(..., "en")`, matchat mot produktkatalogens engelska titlar.
+- Uppdaterat `#sort-select` i `index.html` med motsvarande `<option>`-värden (`titleAscending`, `titleDescending`) och enhetliga engelska etiketter för pris- och betygssortering.
+- Uppdaterat varumärkeslänken i headern i `index.html` från `Nordic Shop` till `All-in-one Mart`.
+
 ### KB-08: Varukorgslogik & UI-synkronisering (`feature/cart`)
 
 - **Minimal state-modell (`cart`):** Varukorgen lagrar endast `{ id, quantity }` per rad i stället för att duplicera hela produktobjekt från API:et. Produktdata (titel, bild, pris) slås upp vid behov via `getProductById`, vilket säkerställer att `allProducts` förblir enda sanningskällan (_single source of truth_).
